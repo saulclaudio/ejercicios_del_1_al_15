@@ -1,0 +1,75 @@
+// Casos de Uso - FoodCampus
+// Ubicación sugerida: src/Application/UseCases/
+
+using FoodCampus.Application.Interfaces;
+using FoodCampus.Domain;
+
+namespace FoodCampus.Application.UseCases;
+
+// Casos de Uso para Restaurantes
+public class RegistrarRestauranteUseCase
+{
+    private readonly IRestauranteRepository _restauranteRepository;
+
+    public RegistrarRestauranteUseCase(IRestauranteRepository restauranteRepository)
+    {
+        _restauranteRepository = restauranteRepository;
+    }
+
+    public async Task ExecuteAsync(Restaurante restaurante)
+    {
+        // Las reglas de negocio ya se validan en el setter de la entidad Restaurante
+        await _restauranteRepository.AgregarAsync(restaurante);
+    }
+}
+
+public class ObtenerRestaurantesUseCase
+{
+    private readonly IRestauranteRepository _restauranteRepository;
+
+    public ObtenerRestaurantesUseCase(IRestauranteRepository restauranteRepository)
+    {
+        _restauranteRepository = restauranteRepository;
+    }
+
+    public async Task<IEnumerable<Restaurante>> ExecuteAsync()
+    {
+        return await _restauranteRepository.ObtenerTodosAsync();
+    }
+}
+
+// Casos de Uso para Pedidos
+public class RegistrarPedidoUseCase
+{
+    private readonly IPedidoRepository _pedidoRepository;
+
+    public RegistrarPedidoUseCase(IPedidoRepository pedidoRepository)
+    {
+        _pedidoRepository = pedidoRepository;
+    }
+
+    public async Task ExecuteAsync(Pedido pedido)
+    {
+        if (pedido.Detalles == null || !pedido.Detalles.Any())
+            throw new ArgumentException("Un pedido debe tener al menos un detalle.");
+
+        // Las reglas de negocio (CostoEnvio y Cantidad) 
+        // se validan automáticamente en los setters de las entidades de dominio.
+        await _pedidoRepository.RegistrarPedidoAsync(pedido);
+    }
+}
+
+public class ConsultarPedidosPorUsuarioUseCase
+{
+    private readonly IPedidoRepository _pedidoRepository;
+
+    public ConsultarPedidosPorUsuarioUseCase(IPedidoRepository pedidoRepository)
+    {
+        _pedidoRepository = pedidoRepository;
+    }
+
+    public async Task<IEnumerable<Pedido>> ExecuteAsync(int idUsuario)
+    {
+        return await _pedidoRepository.ObtenerPedidosPorUsuarioAsync(idUsuario);
+    }
+}

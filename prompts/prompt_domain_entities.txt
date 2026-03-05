@@ -1,0 +1,64 @@
+// Entidades de Dominio - FoodCampus
+// Ubicación sugerida: src/Domain/
+
+namespace FoodCampus.Domain;
+
+public class Restaurante
+{
+    public int Id { get; set; }
+
+    public required string Nombre 
+    { 
+        get => field;
+        set 
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                throw new ArgumentException("El nombre del restaurante es obligatorio.");
+            field = value;
+        }
+    }
+
+    public string? Especialidad { get; set; }
+    public TimeSpan? HorarioApertura { get; set; }
+    public TimeSpan? HorarioCierre { get; set; }
+}
+
+public class Pedido
+{
+    public int IdPedido { get; set; }
+    public int IdUsuario { get; set; }
+    public DateTime FechaHora { get; set; } = DateTime.Now;
+
+    public decimal CostoEnvio 
+    { 
+        get => field; 
+        set 
+        {
+            if (value < 0) 
+                throw new ArgumentException("El costo de envío no puede ser negativo.");
+            field = value;
+        }
+    }
+
+    public List<DetallePedido> Detalles { get; set; } = new();
+}
+
+public class DetallePedido
+{
+    public int IdDetalle { get; set; }
+    public int IdPedido { get; set; }
+    public int IdPlatillo { get; set; }
+
+    public int Cantidad 
+    { 
+        get => field; 
+        set 
+        {
+            if (value <= 0) 
+                throw new ArgumentException("La cantidad debe ser mayor a 0.");
+            field = value;
+        }
+    }
+
+    public decimal Subtotal { get; set; }
+}

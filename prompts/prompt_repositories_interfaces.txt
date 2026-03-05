@@ -1,0 +1,18 @@
+// Interfaces de Repositorio - FoodCampus
+// Ubicación sugerida: src/Application/Interfaces/
+
+using FoodCampus.Domain;
+
+namespace FoodCampus.Application.Interfaces;
+
+public interface IRestauranteRepository
+{
+    Task<IEnumerable<Restaurante>> ObtenerTodosAsync();
+    Task AgregarAsync(Restaurante restaurante);
+}
+
+public interface IPedidoRepository
+{
+    Task RegistrarPedidoAsync(Pedido pedido);
+    Task<IEnumerable<Pedido>> ObtenerPedidosPorUsuarioAsync(int idUsuario);
+}

@@ -1,0 +1,119 @@
+// Implementaciones de Repositorio con Dapper - FoodCampus
+// Ubicación sugerida: src/Infrastructure/
+
+using System.Data;
+using Dapper;
+using FoodCampus.Application.Interfaces;
+using FoodCampus.Domain;
+
+namespace FoodCampus.Infrastructure;
+
+// Implementación de RestauranteRepository
+public class RestauranteRepository : IRestauranteRepository
+{
+    private readonly IDbConnection _dbConnection;
+
+    public RestauranteRepository(IDbConnection dbConnection)
+    {
+        _dbConnection = dbConnection;
+    }
+
+    public async Task AgregarAsync(Restaurante restaurante)
+    {
+        const string sql = @"
+            INSERT INTO Restaurante (Nombre, Especialidad, HorarioApertura, HorarioCierre)
+            VALUES (@Nombre, @Especialidad, @HorarioApertura, @HorarioCierre);
+            SELECT CAST(SCOPE_IDENTITY() as int);";
+
+        var id = await _dbConnection.QuerySingleAsync<int>(sql, restaurante);
+        restaurante.Id = id;
+    }
+
+    public async Task<IEnumerable<Restaurante>> ObtenerTodosAsync()
+    {
+        const string sql = "SELECT * FROM Restaurante";
+        return await _dbConnection.QueryAsync<Restaurante>(sql);
+    }
+}
+
+// Implementación de PedidoRepository
+public class PedidoRepository : IPedidoRepository
+{
+    private readonly IDbConnection _dbConnection;
+
+    public PedidoRepository(IDbConnection dbConnection)
+    {
+        _dbConnection = dbConnection;
+    }
+
+    public async Task RegistrarPedidoAsync(Pedido pedido)
+    {
+        if (_dbConnection.State != ConnectionState.Open) _dbConnection.Open();
+
+        using var transaction = _dbConnection.BeginTransaction();
+        try
+        {
+            // Insertar Pedido y obtener ID
+            const string sqlPedido = @"
+                INSERT INTO Pedido (IdUsuario, FechaHora, CostoEnvio)
+                VALUES (@IdUsuario, @FechaHora, @CostoEnvio);
+                SELECT CAST(SCOPE_IDENTITY() as int);";
+
+            var idPedido = await _dbConnection.QuerySingleAsync<int>(sqlPedido, pedido, transaction);
+            pedido.IdPedido = idPedido;
+
+            // Insertar Detalles
+            const string sqlDetalle = @"
+                INSERT INTO DetallePedido (IdPedido, IdPlatillo, Cantidad, Subtotal)
+                VALUES (@IdPedido, @IdPlatillo, @Cantidad, @Subtotal);";
+
+            foreach (var detalle in pedido.Detalles)
+            {
+                detalle.IdPedido = idPedido;
+                await _dbConnection.ExecuteAsync(sqlDetalle, detalle, transaction);
+            }
+
+            transaction.Commit();
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+    }
+
+    public async Task<IEnumerable<Pedido>> ObtenerPedidosPorUsuarioAsync(int idUsuario)
+    {
+        const string sql = @"
+            SELECT p.*, d.* 
+            FROM Pedido p
+            LEFT JOIN DetallePedido d ON p.IdPedido = d.IdPedido
+            WHERE p.IdUsuario = @idUsuario";
+
+        var pedidoDictionary = new Dictionary<int, Pedido>();
+
+        await _dbConnection.QueryAsync<Pedido, DetallePedido, Pedido>(
+            sql,
+            (pedido, detalle) =>
+            {
+                if (!pedidoDictionary.TryGetValue(pedido.IdPedido, out var pedidoEntry))
+                {
+                    pedidoEntry = pedido;
+                    pedidoEntry.Detalles = new List<DetallePedido>();
+                    pedidoDictionary.Add(pedidoEntry.IdPedido, pedidoEntry);
+                }
+
+                if (detalle != null)
+                {
+                    pedidoEntry.Detalles.Add(detalle);
+                }
+
+                return pedidoEntry;
+            },
+            new { idUsuario },
+            splitOn: "IdDetalle"
+        );
+
+        return pedidoDictionary.Values;
+    }
+}

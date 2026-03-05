@@ -1,0 +1,156 @@
+// Menú de Consola - FoodCampus (Api/Program.cs)
+// Ubicación sugerida: src/Api/Program.cs
+
+using System;
+using FoodCampus.Domain;
+using FoodCampus.Application.UseCases;
+
+namespace FoodCampus.Api;
+
+class Program
+{
+    private static RegistrarRestauranteUseCase? _registrarRestaurante;
+    private static ObtenerRestaurantesUseCase? _obtenerRestaurantes;
+    private static RegistrarPedidoUseCase? _registrarPedido;
+    private static ConsultarPedidosPorUsuarioUseCase? _consultarPedidos;
+
+    static async Task Main(string[] args)
+    {
+        // En una aplicación real, estos se inyectarían mediante un contenedor de DI
+        // Aquí se asume la inicialización con las dependencias necesarias
+        InicializarCasosDeUso();
+
+        bool salir = false;
+        while (!salir)
+        {
+            Console.Clear();
+            Console.WriteLine("=== FoodCampus: Delivery Universitario ===");
+            Console.WriteLine("1. Registrar restaurante");
+            Console.WriteLine("2. Ver restaurantes");
+            Console.WriteLine("3. Registrar pedido");
+            Console.WriteLine("4. Ver pedidos por usuario");
+            Console.WriteLine("5. Salir");
+            Console.Write("\nSeleccione una opción: ");
+
+            var opcion = Console.ReadLine();
+
+            try
+            {
+                switch (opcion)
+                {
+                    case "1":
+                        await MenuRegistrarRestaurante();
+                        break;
+                    case "2":
+                        await MenuVerRestaurantes();
+                        break;
+                    case "3":
+                        await MenuRegistrarPedido();
+                        break;
+                    case "4":
+                        await MenuVerPedidosPorUsuario();
+                        break;
+                    case "5":
+                        salir = true;
+                        break;
+                    default:
+                        Console.WriteLine("Opción no válida.");
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"\n[ERROR]: {ex.Message}");
+            }
+
+            if (!salir)
+            {
+                Console.WriteLine("\nPresione cualquier tecla para continuar...");
+                Console.ReadKey();
+            }
+        }
+    }
+
+    private static void InicializarCasosDeUso()
+    {
+        // Nota: Requiere implementaciones de repositorio (Dapper/Mock) para funcionar
+        // _registrarRestaurante = new RegistrarRestauranteUseCase(repositorio);
+        // ...
+    }
+
+    private static async Task MenuRegistrarRestaurante()
+    {
+        Console.WriteLine("\n--- Registrar Restaurante ---");
+        Console.Write("Nombre: ");
+        string nombre = Console.ReadLine() ?? "";
+        Console.Write("Especialidad: ");
+        string especialidad = Console.ReadLine() ?? "";
+
+        var restaurante = new Restaurante { Nombre = nombre, Especialidad = especialidad };
+        await _registrarRestaurante!.ExecuteAsync(restaurante);
+        Console.WriteLine("Restaurante registrado exitosamente.");
+    }
+
+    private static async Task MenuVerRestaurantes()
+    {
+        Console.WriteLine("\n--- Lista de Restaurantes ---");
+        var lista = await _obtenerRestaurantes!.ExecuteAsync();
+        foreach (var r in lista)
+        {
+            Console.WriteLine($"- [{r.Id}] {r.Nombre} ({r.Especialidad})");
+        }
+    }
+
+    private static async Task MenuRegistrarPedido()
+    {
+        Console.WriteLine("\n--- Registrar Pedido ---");
+        Console.Write("ID Usuario: ");
+        int idUser = int.Parse(Console.ReadLine() ?? "0");
+        Console.Write("Costo Envío: ");
+        decimal costo = decimal.Parse(Console.ReadLine() ?? "0");
+
+        var pedido = new Pedido { IdUsuario = idUser, CostoEnvio = costo };
+
+        Console.Write("¿Cuántos productos desea agregar? ");
+        int n = int.Parse(Console.ReadLine() ?? "0");
+
+        for (int i = 0; i < n; i++)
+        {
+            Console.WriteLine($"Producto {i + 1}:");
+            Console.Write("  ID Platillo: ");
+            int idPlatillo = int.Parse(Console.ReadLine() ?? "0");
+            Console.Write("  Cantidad: ");
+            int cant = int.Parse(Console.ReadLine() ?? "0");
+            Console.Write("  Subtotal: ");
+            decimal sub = decimal.Parse(Console.ReadLine() ?? "0");
+
+            pedido.Detalles.Add(new DetallePedido 
+            { 
+                IdPlatillo = idPlatillo, 
+                Cantidad = cant, 
+                Subtotal = sub 
+            });
+        }
+
+        await _registrarPedido!.ExecuteAsync(pedido);
+        Console.WriteLine("Pedido registrado exitosamente.");
+    }
+
+    private static async Task MenuVerPedidosPorUsuario()
+    {
+        Console.Write("\nIngrese ID del Usuario: ");
+        int idUser = int.Parse(Console.ReadLine() ?? "0");
+
+        var pedidos = await _consultarPedidos!.ExecuteAsync(idUser);
+        Console.WriteLine($"\n--- Pedidos del Usuario {idUser} ---");
+        foreach (var p in pedidos)
+        {
+            Console.WriteLine($"Pedido ID: {p.IdPedido} | Fecha: {p.FechaHora} | Envío: ${p.CostoEnvio}");
+            foreach (var d in p.Detalles)
+            {
+                Console.WriteLine($"  -> Platillo: {d.IdPlatillo} | Cant: {d.Cantidad} | Sub: ${d.Subtotal}");
+            }
+            Console.WriteLine("------------------------------------------");
+        }
+    }
+}
